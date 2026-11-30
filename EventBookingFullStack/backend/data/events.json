@@ -1,0 +1,47 @@
+[
+    {
+        "id": 1,
+        "title": "React Meetup Chennai",
+        "category": "Tech",
+        "date": "2026-12-05",
+        "location": "Chennai",
+        "price": 299,
+        "seatsLeft": 5
+    },
+    {
+        "id": 2,
+        "title": "Hara Hara Mahadev",
+        "category": "Music",
+        "date": "2026-12-10",
+        "location": "Chennai",
+        "price": 499,
+        "seatsLeft": 0
+    },
+    {
+        "id": 3,
+        "title": "CSK vs MI",
+        "category": "Sports",
+        "date": "2026-12-15",
+        "location": "Chennai",
+        "price": 999,
+        "seatsLeft": 100
+    },
+    {
+        "id": 4,
+        "title": "Food Street Festival",
+        "category": "Food",
+        "date": "2026-12-20",
+        "location": "Coimbatore",
+        "price": 199,
+        "seatsLeft": 75
+    },
+    {
+        "id": 1795761734989,
+        "title": "Madras Food Expo",
+        "category": "Food",
+        "date": "2026-11-30",
+        "location": "Porur",
+        "price": 199,
+        "seatsLeft": 30
+    }
+]

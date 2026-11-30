@@ -1,0 +1,70 @@
+[
+    {
+        "id": 1795675159730,
+        "name": "Nandhini",
+        "email": "nandhini@example.com",
+        "phone": "9876543210",
+        "password": "$2b$10$hB/9lAcQVbnZeN0DWms1o.9.E2igncHabAxFgYtsSDHPb9bZEOiCS",
+        "role": "user",
+        "isActive": false,
+        "status": "deactivated"
+    },
+    {
+        "id": 1795675576992,
+        "name": "nani",
+        "email": "nani@example.com",
+        "phone": "9876543210",
+        "password": "$2b$10$g/kTO40XnCKlJ6Ol.B/ZLuFJ/BZnlCzahhfO.qREi8YK4nZJ.ubLm",
+        "role": "user",
+        "isActive": false,
+        "status": "deactivated"
+    },
+    {
+        "id": 1795675864373,
+        "name": "madhu",
+        "email": "madhu@example.com",
+        "phone": "9876543210",
+        "password": "$2b$10$irqI//o8mslTKbnXvIma0ejFTXPRw2dJVGVNgPflp.YMji1o68myi",
+        "role": "user",
+        "isActive": false,
+        "status": "deactivated"
+    },
+    {
+        "id": 1795676354774,
+        "name": "anu",
+        "email": "anu@example.com",
+        "phone": "9876543210",
+        "password": "$2b$10$m1aWRxmsH4SDXAJZ1RrxveFYDzNAcSWC1uSQ/wBc1PFHxHC3uPhUW",
+        "role": "user",
+        "isActive": false,
+        "status": "deactivated"
+    },
+    {
+        "id": 1795677300042,
+        "name": "Admin",
+        "email": "admin@example.com",
+        "phone": "9876543210",
+        "password": "$2b$10$In81gCsVHu41Uvh7NmEcB.9m0DKo.0ECFcodxj9PQBwvMtrd.NBkG",
+        "role": "admin"
+    },
+    {
+        "id": 1795685681190,
+        "name": "Test User",
+        "email": "testuser@example.com",
+        "phone": "9876543210",
+        "password": "$2b$10$2jsj.H3vxUrBud.5K/qgl.FMYf2SDfOfly49tWQ1j1msG3PLfF/oi",
+        "role": "user",
+        "isActive": true,
+        "status": "active"
+    },
+    {
+        "id": 1796014425116,
+        "name": "Test",
+        "email": "test@example.com",
+        "phone": "8754126398",
+        "password": "$2b$10$WdilB7XNW9rA5ZIodLGBoOnIWwj8lwzVGHg8pY06OVOyiO2F4TJUW",
+        "role": "user",
+        "status": "active",
+        "isActive": true
+    }
+]
