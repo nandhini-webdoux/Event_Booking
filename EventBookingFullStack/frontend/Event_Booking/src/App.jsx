@@ -64,15 +64,27 @@ function App() {
   }, []);
 
   // Fetch events from backend
-  const fetchEvents = useCallback(async () => {
-    try {
-      const res = await api.get('/events');
-      const data = res.data;
-      setEvents(Array.isArray(data) ? data : data.events || []);
-    } catch (err) {
-      console.error('Failed to fetch events:', err.message);
-    }
-  }, []);
+ 
+// Fetch events from backend
+const fetchEvents = useCallback(async () => {
+  try {
+    const res = await api.get('/events');
+
+    console.log("Events API response:", res.data);
+
+    const data = res.data;
+    const eventList = Array.isArray(data)
+      ? data
+      : data.events || [];
+
+    console.log("Events received:", eventList);
+
+    setEvents(eventList);
+  } catch (err) {
+    console.error("Events API error:", err);
+  }
+}, []);
+
 
   // Fetch current user's bookings from backend
   const fetchUserBookings = useCallback(async () => {

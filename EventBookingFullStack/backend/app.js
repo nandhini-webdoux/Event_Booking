@@ -1,9 +1,13 @@
-
 const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
 
 const app = express();
+
+// Trust Render's HTTPS proxy so secure cookies work on deployed HTTPS URLs
+app.set("trust proxy", 1);
+
+const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
 
 // Middleware 1: Parse incoming JSON data
 app.use(express.json());
@@ -32,8 +36,8 @@ app.use(session({
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        secure: false,
-        sameSite: "lax",
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax",
         maxAge: 24 * 60 * 60 * 1000
     }
 }));
@@ -53,22 +57,21 @@ app.get("/api/health", (req, res) => {
 });
 
 const eventRoutes = require("./routes/eventRoutes");
-
 app.use("/api/events", eventRoutes);
 
 const categoryRoutes = require("./routes/categoryRoutes");
 app.use("/api/categories", categoryRoutes);
 
 const bookingRoutes = require("./routes/bookingRoutes");
-
 app.use("/api/bookings", bookingRoutes);
 
 const userRoutes = require("./routes/userRoutes");
+app.use("/api/users", userRoutes);
 
-app.use("/api/users",userRoutes);
 console.log("Loading admin routes...");
 
 const adminRoutes = require("./routes/adminRoutes");
 app.use("/api/admin", adminRoutes);
+
 // Export app
 module.exports = app;
