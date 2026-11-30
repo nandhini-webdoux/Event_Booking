@@ -15,7 +15,8 @@ app.use(express.json());
 // Middleware 2: Enable CORS
 const allowedOrigins = [
     "http://localhost:5173",
-    "http://localhost:5174"
+    "http://localhost:5174",
+    "https://event-booking-frontend-wt3v.onrender.com"
 ];
 
 app.use(cors({
