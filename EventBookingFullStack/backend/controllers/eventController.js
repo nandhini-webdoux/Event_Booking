@@ -1,10 +1,10 @@
 
-const { readData, writeData } = require("../utils/fileStore");
+const Event = require("../models/Event");
 
 // GET ALL EVENTS
 async function getAllEvents(req, res) {
     try {
-        const events = await readData("events.json");
+        const events = await Event.find().lean();
 
         return res.status(200).json({
             success: true,
@@ -22,15 +22,12 @@ async function getAllEvents(req, res) {
     }
 }
 
-
 // GET EVENT BY ID
 async function getEventById(req, res) {
     try {
         const id = Number(req.params.id);
 
-        const events = await readData("events.json");
-
-        const event = events.find(item => item.id === id);
+        const event = await Event.findOne({ id }).lean();
 
         if (!event) {
             return res.status(404).json({
@@ -55,15 +52,19 @@ async function getEventById(req, res) {
     }
 }
 
-
 // ADD EVENT
 async function addEvent(req, res) {
     try {
-        const { title, category, date, location, price, seatsLeft } = req.body;
+        const {
+            title,
+            category,
+            date,
+            location,
+            price,
+            seatsLeft
+        } = req.body;
 
-        const events = await readData("events.json");
-
-        const newEvent = {
+        const newEvent = await Event.create({
             id: Date.now(),
             title: title.trim(),
             category: category.trim(),
@@ -71,11 +72,7 @@ async function addEvent(req, res) {
             location: location.trim(),
             price,
             seatsLeft
-        };
-
-        events.push(newEvent);
-
-        await writeData("events.json", events);
+        });
 
         return res.status(201).json({
             success: true,
@@ -93,38 +90,47 @@ async function addEvent(req, res) {
     }
 }
 
-
 // UPDATE EVENT
+
 async function updateEvent(req, res) {
     try {
         const id = Number(req.params.id);
 
-        const { title, category, date, location, price, seatsLeft } = req.body;
+        const allowedFields = [
+            "title",
+            "category",
+            "date",
+            "location",
+            "price",
+            "seatsLeft"
+        ];
 
-        const events = await readData("events.json");
+        const updateData = {};
 
-        const eventIndex = events.findIndex(item => item.id === id);
+        allowedFields.forEach((field) => {
+            if (req.body[field] !== undefined) {
+                updateData[field] =
+                    typeof req.body[field] === "string"
+                        ? req.body[field].trim()
+                        : req.body[field];
+            }
+        });
 
-        if (eventIndex === -1) {
+        const updatedEvent = await Event.findOneAndUpdate(
+            { id },
+            { $set: updateData },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!updatedEvent) {
             return res.status(404).json({
                 success: false,
                 message: "Event not found"
             });
         }
-
-        const updatedEvent = {
-            id,
-            title: title.trim(),
-            category: category.trim(),
-            date,
-            location: location.trim(),
-            price,
-            seatsLeft
-        };
-
-        events[eventIndex] = updatedEvent;
-
-        await writeData("events.json", events);
 
         return res.status(200).json({
             success: true,
@@ -137,7 +143,7 @@ async function updateEvent(req, res) {
 
         return res.status(500).json({
             success: false,
-            message: "Something went wrong"
+            message: error.message
         });
     }
 }
@@ -148,22 +154,14 @@ async function deleteEvent(req, res) {
     try {
         const id = Number(req.params.id);
 
-        const events = await readData("events.json");
+        const deletedEvent = await Event.findOneAndDelete({ id });
 
-        const eventIndex = events.findIndex(item => item.id === id);
-
-        if (eventIndex === -1) {
+        if (!deletedEvent) {
             return res.status(404).json({
                 success: false,
                 message: "Event not found"
             });
         }
-
-        const deletedEvent = events[eventIndex];
-
-        const updatedEvents = events.filter(item => item.id !== id);
-
-        await writeData("events.json", updatedEvents);
 
         return res.status(200).json({
             success: true,
@@ -180,7 +178,6 @@ async function deleteEvent(req, res) {
         });
     }
 }
-
 
 module.exports = {
     getAllEvents,

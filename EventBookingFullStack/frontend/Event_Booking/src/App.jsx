@@ -64,31 +64,22 @@ function App() {
   }, []);
 
   // Fetch events from backend
- 
-// Fetch events from backend
-const fetchEvents = useCallback(async () => {
-  try {
-    const res = await api.get('/events');
-
-    console.log("Events API response:", res.data);
-
-    const data = res.data;
-    const eventList = Array.isArray(data)
-      ? data
-      : data.events || [];
-
-    console.log("Events received:", eventList);
-
-    setEvents(eventList);
-  } catch (err) {
-    console.error("Events API error:", err);
-  }
-}, []);
-
+  const fetchEvents = useCallback(async () => {
+    try {
+      const res = await api.get('/events');
+      const data = res.data;
+      setEvents(Array.isArray(data) ? data : data.events || []);
+    } catch (err) {
+      console.error('Events API error:', err.message);
+    }
+  }, []);
 
   // Fetch current user's bookings from backend
+  const userId = currentUser?.id;
+  const isAdmin = isAdminUser(currentUser);
+
   const fetchUserBookings = useCallback(async () => {
-    if (!currentUser || isAdminUser(currentUser)) {
+    if (!userId || isAdmin) {
       setBookings([]);
       return;
     }
@@ -99,18 +90,18 @@ const fetchEvents = useCallback(async () => {
     } catch (err) {
       console.error('Failed to fetch bookings:', err.message);
     }
-  }, [currentUser]);
+  }, [userId, isAdmin]);
 
   useEffect(() => {
     setLoadingData(true);
     const tasks = [fetchEvents(), fetchCategories()];
-    if (currentUser && !isAdminUser(currentUser)) {
+    if (userId && !isAdmin) {
       tasks.push(fetchUserBookings());
     } else {
       setBookings([]);
     }
     Promise.all(tasks).finally(() => setLoadingData(false));
-  }, [currentUser, fetchEvents, fetchUserBookings, fetchCategories]);
+  }, [userId, isAdmin, fetchEvents, fetchUserBookings, fetchCategories]);
 
   // Filter Events
   const filteredEvents = events.filter((event) => {
@@ -137,8 +128,7 @@ const fetchEvents = useCallback(async () => {
       setCurrentUser(loggedUser);
       return { ok: true, user: loggedUser };
     } catch (err) {
-      const message =
-        err.response?.data?.message || err.message || 'Login failed.';
+      const message = err.message || 'Login failed.';
       console.error('Login error:', message);
       return { ok: false, message };
     }
@@ -152,7 +142,6 @@ const fetchEvents = useCallback(async () => {
   } catch (err) {
     console.error('Signup error:', err);
     const message =
-      err?.response?.data?.message ||
       (err?.message === 'Network Error'
         ? 'Network error: Unable to reach the server. Check if the backend is running.'
         : err?.message) ||
@@ -222,25 +211,19 @@ const fetchEvents = useCallback(async () => {
     }
   };
 
-  // Update Profile
+  // Update Profile (errors are re-thrown so Profile.jsx can show them
+  // instead of reporting success when the save actually failed)
   const handleUpdateProfile = async (updatedData) => {
-    try {
-      const res = await api.put('/users/profile', updatedData);
-      const updatedUser = res.data.user || { ...currentUser, ...updatedData };
-      setCurrentUser(updatedUser);
-    } catch (err) {
-      alert(err.message || 'Failed to update profile');
-    }
+    const res = await api.put('/users/profile', updatedData);
+    setCurrentUser((prev) => ({
+      ...prev,
+      ...(res.data?.user || updatedData),
+    }));
   };
 
-  // Change Password
-  const handlePasswordChange = async (newPassword) => {
-    try {
-      await api.put('/users/password', { password: newPassword });
-      alert('Password updated successfully!');
-    } catch (err) {
-      alert(err.message || 'Failed to update password');
-    }
+  // Change Password (Profile.jsx shows its own success/error message)
+  const handlePasswordChange = async ({ currentPassword, newPassword }) => {
+    await api.put('/users/change-password', { currentPassword, newPassword });
   };
 
   // Logout

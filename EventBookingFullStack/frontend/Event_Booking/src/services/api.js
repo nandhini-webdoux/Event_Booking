@@ -1,13 +1,11 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'https://event-booking-fullstack-5l45.onrender.com/api',
+    baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
     withCredentials: true,
-    headers: {
-        'Content-Type': 'application/json'
-    }
+    headers: { 'Content-Type': 'application/json' }
 });
-// Optional: normalize error messages from backend responses
+
 api.interceptors.response.use(
     (response) => response,
     (error) => {

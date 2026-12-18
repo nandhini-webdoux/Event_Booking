@@ -1,35 +1,44 @@
-const { readData, writeData } = require("../utils/fileStore");
 
-function normalizeUserActive(user) {
-  if (typeof user?.isActive === "boolean") return user.isActive;
-  return String(user?.status || "active").trim().toLowerCase() !== "deactivated";
-}
+const User = require("../models/User");
+const Event = require("../models/Event");
+const Booking = require("../models/Booking");
 
 // GET ADMIN DASHBOARD STATISTICS
 async function getDashboardStats(req, res) {
   try {
-    const users = await readData("users.json");
-    const events = await readData("events.json");
-    const bookings = await readData("bookings.json");
+    // Count regular users
+    const totalUsers = await User.countDocuments({ role: "user" });
 
-    // Count only active bookings
-    const activeBookings = bookings.filter(
-      (booking) => booking.status === "confirmed"
-    );
+    // Count all events
+    const totalEvents = await Event.countDocuments();
 
-    // Calculate total revenue from confirmed bookings
-    const totalRevenue = activeBookings.reduce(
-      (total, booking) => total + booking.amount,
-      0
-    );
+    // Count confirmed bookings
+    const totalBookings = await Booking.countDocuments({
+      status: "confirmed",
+    });
+
+    // Calculate revenue from confirmed bookings
+    const revenueResult = await Booking.aggregate([
+      {
+        $match: { status: "confirmed" },
+      },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: { $sum: "$amount" },
+        },
+      },
+    ]);
+
+    const totalRevenue = revenueResult[0]?.totalRevenue || 0;
 
     return res.status(200).json({
       success: true,
       message: "Dashboard statistics fetched successfully",
       stats: {
-        totalUsers: users.filter((user) => user.role === "user").length,
-        totalEvents: events.length,
-        totalBookings: activeBookings.length,
+        totalUsers,
+        totalEvents,
+        totalBookings,
         totalRevenue,
       },
     });
@@ -46,12 +55,10 @@ async function getDashboardStats(req, res) {
 // GET RECENT BOOKINGS
 async function getRecentBookings(req, res) {
   try {
-    const bookings = await readData("bookings.json");
-
-    // Sort bookings by latest booking date
-    const recentBookings = bookings
-      .sort((a, b) => new Date(b.bookedAt) - new Date(a.bookedAt))
-      .slice(0, 5);
+    const recentBookings = await Booking.find()
+      .sort({ bookedAt: -1 })
+      .limit(5)
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -71,27 +78,32 @@ async function getRecentBookings(req, res) {
 // GET ALL USERS
 async function getAllUsers(req, res) {
   try {
-    const users = await readData("users.json");
+    const users = await User.find().lean();
 
-    // Include both admin and regular user accounts in the admin user list.
-    const normalUsers = users
-      .map((user) => {
-        const isActive = normalizeUserActive(user);
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          role: user.role,
-          isActive,
-          status: user.status || (isActive ? "active" : "deactivated"),
-        };
-      });
+    const normalUsers = users.map((user) => {
+      const isActive =
+        typeof user.isActive === "boolean"
+          ? user.isActive
+          : String(user.status || "active").trim().toLowerCase() !==
+            "deactivated";
+
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isActive,
+        status: user.status || (isActive ? "active" : "deactivated"),
+      };
+    });
 
     return res.status(200).json({
       success: true,
       message: "Users fetched successfully",
-      totalUsers: normalUsers.filter((user) => String(user.role).toLowerCase() === "user").length,
+      totalUsers: normalUsers.filter(
+        (user) => String(user.role).toLowerCase() === "user"
+      ).length,
       users: normalUsers,
     });
   } catch (error) {
@@ -104,51 +116,59 @@ async function getAllUsers(req, res) {
   }
 }
 
-// ACTIVATE / DEACTIVATE USER IN users.json
+// ACTIVATE / DEACTIVATE USER IN MONGODB
 async function updateUserStatus(req, res) {
   try {
     const { id } = req.params;
-    const users = await readData("users.json");
 
-    const index = users.findIndex((user) => String(user.id) === String(id));
-    if (index === -1) {
+    const currentUser = await User.findOne({ id: Number(id) });
+
+    if (!currentUser) {
       return res.status(404).json({
         success: false,
         message: "User not found",
       });
     }
 
-    const currentUser = users[index];
-    const currentActive = normalizeUserActive(currentUser);
+    const currentActive =
+      typeof currentUser.isActive === "boolean"
+        ? currentUser.isActive
+        : String(currentUser.status || "active").trim().toLowerCase() !==
+          "deactivated";
 
     let nextActive;
+
     if (typeof req.body?.isActive === "boolean") {
       nextActive = req.body.isActive;
     } else if (typeof req.body?.status === "string") {
-      nextActive = req.body.status.trim().toLowerCase() !== "deactivated";
+      nextActive =
+        req.body.status.trim().toLowerCase() !== "deactivated";
     } else {
       nextActive = !currentActive;
     }
 
     const nextStatus = nextActive ? "active" : "deactivated";
 
-    users[index] = {
-      ...currentUser,
-      isActive: nextActive,
-      status: nextStatus,
-    };
-
-    await writeData("users.json", users);
+    const updatedUser = await User.findOneAndUpdate(
+      { id: Number(id) },
+      {
+        $set: {
+          isActive: nextActive,
+          status: nextStatus,
+        },
+      },
+      { new: true, runValidators: true }
+    );
 
     return res.status(200).json({
       success: true,
       message: `User ${nextActive ? "activated" : "deactivated"} successfully`,
       user: {
-        id: users[index].id,
-        name: users[index].name,
-        email: users[index].email,
-        phone: users[index].phone,
-        role: users[index].role,
+        id: updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        phone: updatedUser.phone,
+        role: updatedUser.role,
         isActive: nextActive,
         status: nextStatus,
       },

@@ -42,11 +42,21 @@ router.post(
     addEvent
 );
 
+// FULL UPDATE - all fields required
 router.put(
     "/:id",
     isAdmin,
     eventIdValidator,
     eventValidator,
+    validateRequest,
+    updateEvent
+);
+
+// PARTIAL UPDATE - only provided fields
+router.patch(
+    "/:id",
+    isAdmin,
+    eventIdValidator,
     validateRequest,
     updateEvent
 );

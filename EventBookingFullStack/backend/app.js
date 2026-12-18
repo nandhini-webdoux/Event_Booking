@@ -2,10 +2,17 @@ const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
 
+
 const app = express();
 
 // Trust Render's HTTPS proxy so secure cookies work on deployed HTTPS URLs
 app.set("trust proxy", 1);
+
+// Connect to the database
+// const serverStart = async () => {
+// await connectToDatabase();
+// console.log("Database connection established. Starting the server...",mongoose.connection.readyState);
+// }
 
 const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
 
@@ -42,6 +49,12 @@ app.use(session({
         maxAge: 24 * 60 * 60 * 1000
     }
 }));
+
+// // Connect to the database
+// const serverStart = async () => {
+// await connectToDatabase();
+// console.log("Database connection established. Starting the server...",mongoose.connection.readyState);
+// }
 
 // Import routes
 const authRoutes = require("./routes/authRoutes");

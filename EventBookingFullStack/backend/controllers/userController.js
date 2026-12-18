@@ -1,14 +1,16 @@
 
-const { readData, writeData } = require("../utils/fileStore");
 const bcrypt = require("bcryptjs");
+const User = require("../models/User");
+
+// =====================================
 // GET USER PROFILE
+// =====================================
 async function getProfile(req, res) {
     try {
-        const users = await readData("users.json");
+        const userId = Number(req.session.user.id);
 
-        const user = users.find(
-            item => item.id === req.session.user.id
-        );
+        // Find the logged-in user in MongoDB
+        const user = await User.findOne({ id: userId }).lean();
 
         if (!user) {
             return res.status(404).json({
@@ -39,15 +41,36 @@ async function getProfile(req, res) {
     }
 }
 
+
+// =====================================
 // UPDATE USER PROFILE
+// =====================================
 async function updateProfile(req, res) {
     try {
         const { name, phone } = req.body;
+        const userId = Number(req.session.user.id);
 
-        const users = await readData("users.json");
+        // Validate input
+        if (typeof name !== "string" || typeof phone !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Name and phone are required"
+            });
+        }
 
-        const user = users.find(
-            item => item.id === req.session.user.id
+        // Update user in MongoDB
+        const user = await User.findOneAndUpdate(
+            { id: userId },
+            {
+                $set: {
+                    name: name.trim(),
+                    phone: phone.trim()
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
         );
 
         if (!user) {
@@ -57,12 +80,7 @@ async function updateProfile(req, res) {
             });
         }
 
-        user.name = name.trim();
-        user.phone = phone.trim();
-
-        await writeData("users.json", users);
-
-        // Update session details
+        // Update session with the latest profile information
         req.session.user.name = user.name;
         req.session.user.phone = user.phone;
 
@@ -89,15 +107,23 @@ async function updateProfile(req, res) {
 }
 
 
+// =====================================
+// CHANGE PASSWORD
+// =====================================
 async function changePassword(req, res) {
     try {
         const { currentPassword, newPassword } = req.body;
+        const userId = Number(req.session.user.id);
 
-        const users = await readData("users.json");
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Current password and new password are required"
+            });
+        }
 
-        const user = users.find(
-            item => item.id === req.session.user.id
-        );
+        // Find user in MongoDB
+        const user = await User.findOne({ id: userId });
 
         if (!user) {
             return res.status(404).json({
@@ -106,7 +132,7 @@ async function changePassword(req, res) {
             });
         }
 
-        // Verify current password
+        // Compare entered current password with stored hashed password
         const isPasswordValid = await bcrypt.compare(
             currentPassword,
             user.password
@@ -119,10 +145,21 @@ async function changePassword(req, res) {
             });
         }
 
-        // Hash new password
-        user.password = await bcrypt.hash(newPassword, 10);
+        // Hash the new password
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-        await writeData("users.json", users);
+        // Update password in MongoDB
+        await User.findOneAndUpdate(
+            { id: userId },
+            {
+                $set: {
+                    password: hashedPassword
+                }
+            },
+            {
+                runValidators: true
+            }
+        );
 
         return res.status(200).json({
             success: true,
@@ -140,4 +177,8 @@ async function changePassword(req, res) {
 }
 
 
-module.exports = { getProfile, updateProfile, changePassword };
+module.exports = {
+    getProfile,
+    updateProfile,
+    changePassword
+};

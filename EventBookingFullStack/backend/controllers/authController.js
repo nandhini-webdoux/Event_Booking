@@ -1,14 +1,17 @@
-const { readData, writeData } = require("../utils/fileStore");
+
+const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 
 function isUserDeactivated(user) {
     if (!user) return false;
     if (user.isActive === false) return true;
+
     return String(user.status || "").trim().toLowerCase() === "deactivated";
 }
 
 function normalizeStatusFields(user) {
     const deactivated = isUserDeactivated(user);
+
     return {
         isActive: !deactivated,
         status: deactivated
@@ -17,19 +20,21 @@ function normalizeStatusFields(user) {
     };
 }
 
-// User Signup
+// USER SIGNUP
 async function signup(req, res) {
     console.log("Signup controller reached");
+
     try {
         const { name, email, phone, password } = req.body;
+
         console.log("Signup data received:", email);
 
-        const users = await readData("users.json");
         const normalizedEmail = email.trim().toLowerCase();
 
-        const existingUser = users.find(
-            user => String(user.email || "").trim().toLowerCase() === normalizedEmail
-        );
+        // Check whether email already exists in MongoDB
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
 
         if (existingUser) {
             return res.status(409).json({
@@ -38,9 +43,11 @@ async function signup(req, res) {
             });
         }
 
+        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        const newUser = {
+        // Create user in MongoDB
+        const newUser = await User.create({
             id: Date.now(),
             name: name.trim(),
             email: normalizedEmail,
@@ -49,10 +56,7 @@ async function signup(req, res) {
             role: "user",
             status: "active",
             isActive: true
-        };
-
-        users.push(newUser);
-        await writeData("users.json", users);
+        });
 
         return res.status(201).json({
             success: true,
@@ -67,8 +71,17 @@ async function signup(req, res) {
                 isActive: newUser.isActive
             }
         });
+
     } catch (error) {
         console.error("Signup error:", error);
+
+        // Handle duplicate email or ID
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "Email already registered"
+            });
+        }
 
         return res.status(500).json({
             success: false,
@@ -77,17 +90,17 @@ async function signup(req, res) {
     }
 }
 
-// User and Admin Login
+// USER AND ADMIN LOGIN
 async function login(req, res) {
     try {
         const { email, password } = req.body;
 
-        const users = await readData("users.json");
         const normalizedEmail = email.trim().toLowerCase();
 
-        const existingUser = users.find(
-            user => String(user.email || "").trim().toLowerCase() === normalizedEmail
-        );
+        // Find user in MongoDB
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
 
         if (!existingUser) {
             return res.status(401).json({
@@ -96,6 +109,7 @@ async function login(req, res) {
             });
         }
 
+        // Compare password with stored bcrypt hash
         const isPasswordValid = await bcrypt.compare(
             password,
             existingUser.password
@@ -108,7 +122,7 @@ async function login(req, res) {
             });
         }
 
-        // Block deactivated accounts before starting a session
+        // Block deactivated accounts
         if (isUserDeactivated(existingUser)) {
             return res.status(403).json({
                 success: false,
@@ -118,6 +132,7 @@ async function login(req, res) {
 
         const statusFields = normalizeStatusFields(existingUser);
 
+        // Create session
         req.session.user = {
             id: existingUser.id,
             name: existingUser.name,
@@ -133,6 +148,7 @@ async function login(req, res) {
             message: "Login successful",
             user: req.session.user
         });
+
     } catch (error) {
         console.error("Login error:", error);
 
@@ -143,6 +159,7 @@ async function login(req, res) {
     }
 }
 
+// USER LOGOUT
 async function logout(req, res) {
     try {
         req.session.destroy((error) => {
@@ -164,6 +181,7 @@ async function logout(req, res) {
                 message: "Logout successful"
             });
         });
+
     } catch (error) {
         console.error("Logout error:", error);
 
@@ -174,6 +192,7 @@ async function logout(req, res) {
     }
 }
 
+// GET CURRENT USER
 async function getCurrentUser(req, res) {
     try {
         if (!req.session.user) {
@@ -183,23 +202,35 @@ async function getCurrentUser(req, res) {
             });
         }
 
-        const users = await readData("users.json");
-        const freshUser = users.find(
-            u =>
-                String(u.id) === String(req.session.user.id) ||
-                String(u.email || "").trim().toLowerCase() ===
-                    String(req.session.user.email || "").trim().toLowerCase()
-        );
+        // Get latest user details from MongoDB
+        const freshUser = await User.findOne({
+            id: Number(req.session.user.id)
+        }).lean();
 
-        const activeSource = freshUser || req.session.user;
-        const statusFields = normalizeStatusFields(activeSource);
+        if (!freshUser) {
+            return res.status(401).json({
+                success: false,
+                message: "Please login first"
+            });
+        }
+
+        // Normalize user status
+        const statusFields = normalizeStatusFields(freshUser);
+
+        // Block users deactivated after login
+        if (!statusFields.isActive) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been deactivated. Please contact an administrator."
+            });
+        }
 
         const sessionUser = {
-            id: activeSource.id,
-            name: activeSource.name,
-            email: activeSource.email,
-            phone: activeSource.phone,
-            role: String(activeSource.role || "user").trim().toLowerCase(),
+            id: freshUser.id,
+            name: freshUser.name,
+            email: freshUser.email,
+            phone: freshUser.phone,
+            role: String(freshUser.role || "user").trim().toLowerCase(),
             status: statusFields.status,
             isActive: statusFields.isActive
         };
@@ -211,6 +242,7 @@ async function getCurrentUser(req, res) {
             message: "User details fetched successfully",
             user: sessionUser
         });
+
     } catch (error) {
         console.error("Get current user error:", error);
 
@@ -221,4 +253,9 @@ async function getCurrentUser(req, res) {
     }
 }
 
-module.exports = { signup, login, logout, getCurrentUser };
+module.exports = {
+    signup,
+    login,
+    logout,
+    getCurrentUser
+};
